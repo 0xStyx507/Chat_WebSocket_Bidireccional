@@ -1,0 +1,32 @@
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/.next/
+frontend/tsconfig.tsbuildinfo
+
+# Backend local output
+backend/bin/
+
+# Terraform state and provider cache
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+infra/terraform/terraform.tfvars
+
+# Local environment files
+.env
+.env.*
+!.env.example
+frontend/.env.local
+
+# Graphify local cache and cost data
+graphify-out
+.graphifyignore
+
+# Opencode
+.opencode
+
+#
+Restructuracion.md
+AGENTS.md
+CLAUDE.md
+.idea

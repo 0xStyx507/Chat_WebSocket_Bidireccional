@@ -1,0 +1,14 @@
+aws_region   = "us-east-1"
+project_name = "relay-chat"
+environment  = "production"
+domain_name  = "chat.example.com"
+
+# Use an ACM certificate in the same region to enable HTTPS and WSS.
+certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/example"
+
+# Keep these values outside version control in terraform.tfvars or a secret manager.
+db_password = "replace-with-a-strong-password"
+jwt_secret  = "replace-with-at-least-32-random-characters"
+
+# Optional. ElastiCache transit encryption remains enabled without AUTH.
+redis_auth_token = null
