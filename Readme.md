@@ -4,11 +4,19 @@ MVP de chat bidireccional con salas persistentes, presencia en tiempo real y
 conexiones WebSocket autenticadas. El repositorio conserva tambien las
 aplicaciones Java/Swing originales como legado de referencia.
 
+## Demo pública
+
+[Probar la demo de reconexión](https://relay-chat-demo-0xstyx507.famouswallaby5.chatgpt.site).
+Simula dos participantes con datos ficticios. Puedes cortar la conexión de Ana,
+enviar como Bruno y restaurarla para ver cómo se recupera el historial. La demo
+es estática: no inicia sesión, no se conecta al backend Go y no guarda contenido
+al recargar. Su código está en `demo/`.
+
 ## Arquitectura actual
 
 - `backend/`: API y WebSocket en Go 1.27 con Chi, PostgreSQL, Redis/Asynq,
   JWT, Argon2id, Prometheus y OpenTelemetry.
-- `frontend/`: interfaz Next.js 16.3.4 con React 19, TypeScript, Tailwind,
+- `frontend/`: interfaz Next.js 16 con React 19, TypeScript, Tailwind,
   Zustand, TanStack Query, React Hook Form y Zod.
 - PostgreSQL: persistencia de usuarios, salas y mensajes.
 - Redis: cola Asynq para auditoria de mensajes en segundo plano.
@@ -16,13 +24,36 @@ aplicaciones Java/Swing originales como legado de referencia.
 - `infra/terraform/`: baseline AWS para ECS Fargate, ALB, RDS, ElastiCache,
   ECR, Secrets Manager, WAF, CloudWatch y autoscaling.
 
-## Inicio rapido con Docker
+## Inicio rápido desde un clon limpio
 
-Requiere Docker Desktop con el engine Linux iniciado.
+Necesitas Git y Docker Compose v2. En Linux/CachyOS, usa Docker Engine con el
+plugin Compose y el servicio Docker activo. En Windows, usa Docker Desktop con
+contenedores Linux. No hace falta instalar Go, Node.js ni Java para este arranque.
 
-```powershell
-docker compose up -d
+Los mismos comandos funcionan en Bash, Fish y PowerShell:
+
+```text
+git clone https://github.com/0xStyx507/Chat_WebSocket_Bidireccional.git
+cd Chat_WebSocket_Bidireccional
+docker compose up -d backend frontend
+docker compose ps
 ```
+
+1. Espera a que [el backend responda](http://localhost:8080/health) con
+   `"status":"ok"` y abre [Relay Chat](http://localhost:3000).
+   El primer arranque instala dependencias en los contenedores. Para seguir el
+   progreso, usa `docker compose logs -f backend frontend`.
+2. Registra una cuenta ficticia y crea una sala. En una ventana privada (o en
+   otro perfil del navegador), registra una segunda cuenta y entra a la misma
+   sala.
+3. Envía un mensaje en cada sentido. Ambos deben verse en las dos ventanas sin
+   recargar y volver a aparecer en el historial al abrir la sala.
+
+Usa `localhost` en el navegador (no `127.0.0.1`): el origen permitido y las
+URLs de desarrollo están configurados con ese nombre.
+
+`docker compose up -d` sin nombres de servicio también levanta el stack completo
+de observabilidad.
 
 Servicios locales:
 
@@ -93,8 +124,20 @@ Conexion WebSocket en desarrollo:
 ws://localhost:8080/api/v1/rooms/{roomID}/ws
 ```
 
-La conexion requiere una sesion autenticada. El contrato de payloads esta en
-[`docs/contracts.md`](docs/contracts.md).
+Cada usuario entra a una sala por REST. La conexión WebSocket usa la sesión del
+navegador; cuando llega un evento `message.send`, el backend guarda el mensaje
+en PostgreSQL y publica `message.created` a las conexiones de esa sala. Al abrir
+la sala, REST recupera el historial. Consulta [el contrato](docs/contracts.md).
+
+### Reconexión en la aplicación real
+
+El servidor envía `connection.ready` una vez registrada la suscripción. Tras
+un corte, la interfaz reintenta con pausas crecientes y vuelve a pedir los
+últimos 50 mensajes. Los combina por ID con los eventos en vivo, por lo que
+el mismo mensaje no aparece dos veces. El borrador se puede seguir editando;
+el botón Enviar se deshabilita hasta que la sala esté conectada. Si se agotan
+los reintentos, la interfaz permite reintentar manualmente. No se reenvían
+automáticamente mensajes que se intentaron enviar justo al cortarse la red.
 
 ## Desarrollo y validacion
 
@@ -104,15 +147,23 @@ La conexion requiere una sesion autenticada. El contrato de payloads esta en
 Set-Location backend
 go test ./...
 go vet ./...
-go run github.com/securego/gosec/v2/cmd/gosec@v2.29.0 ./...
-go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 ```
 
-La prueba de integracion requiere Compose activo:
+La suite de integración requiere Compose activo. Comprueba el flujo REST y el
+intercambio WebSocket con dos sesiones independientes, incluida la persistencia
+en el historial. Ejecuta desde `backend/`:
+
+```bash
+INTEGRATION_BASE_URL=http://localhost:8080 go test ./internal/integration -v -count=1
+```
+
+En PowerShell:
 
 ```powershell
 $env:INTEGRATION_BASE_URL = "http://localhost:8080"
-go test ./internal/integration -v
+go test ./internal/integration -v -count=1
 ```
 
 ### Frontend
@@ -132,6 +183,22 @@ Tambien se pueden ejecutar las comprobaciones dentro del contenedor:
 docker compose exec -T frontend npm run typecheck
 docker compose exec -T frontend npm run build
 ```
+
+### Validación en Chromium
+
+Con Compose levantado desde la raíz, ejecuta desde `frontend/`:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:reconnect
+npm run test:demo
+```
+
+La primera prueba usa dos cuentas ficticias con el backend real. Interrumpe
+solo el transporte de una de ellas y verifica la recuperación del historial,
+la conservación del borrador y la entrega tras restablecer la conexión.
+La segunda prueba las mismas interacciones en la demo estática a 390 px.
 
 ### Aplicaciones Java/Swing legacy
 
@@ -188,6 +255,16 @@ docker run --rm --add-host=host.docker.internal:host-gateway `
   grafana/k6 run /scripts/websocket-smoke.js
 ```
 
+Referencia medida en [GitHub Actions, sprint 1](https://github.com/0xStyx507/Chat_WebSocket_Bidireccional/actions/runs/48454085635),
+con Docker Compose y 5 usuarios virtuales:
+
+| Smoke | Comprobaciones | p95 |
+| --- | --- | --- |
+| HTTP | 378 de 378 | 266,28 ms por petición |
+| WebSocket | 340 de 340 | 5,81 ms para conectar |
+
+Es una prueba corta en CI, no una prueba de capacidad de producción ni una medición en AWS.
+
 ## Imagenes de produccion
 
 ```powershell
@@ -202,7 +279,8 @@ real deben apuntar al dominio HTTPS/WSS correspondiente.
 
 ## Infraestructura AWS
 
-El baseline Terraform se encuentra en `infra/terraform/`.
+El baseline Terraform se encuentra en `infra/terraform/`. El CI comprueba el
+formato y la configuración, pero no despliega ni verifica recursos en AWS.
 
 ```powershell
 Set-Location infra/terraform
@@ -233,7 +311,8 @@ cada push y pull request:
 - `gosec` y `govulncheck`;
 - `npm ci`, `npm audit`, typecheck y build;
 - pruebas Maven legacy;
-- integracion con Docker Compose;
+- integración con Docker Compose: flujo REST y dos clientes WebSocket;
+- Chromium: reconexión real y demo estática en móvil;
 - smoke tests HTTP y WebSocket con k6;
 - validacion Terraform;
 - escaneo Trivy para vulnerabilidades HIGH y CRITICAL.
@@ -258,8 +337,8 @@ Documentacion adicional:
 - [`docs/contracts.md`](docs/contracts.md)
 - [`docs/development.md`](docs/development.md)
 
-## Estado de validacion
+## Estado de validación
 
-La base actual fue validada con tests Go, Maven en contenedores, typecheck y
-build Next.js, Docker Compose, Terraform, Trivy, k6 HTTP/WebSocket y una carga
-headless del frontend sin errores de consola.
+Consulta los [resultados de CI](https://github.com/0xStyx507/Chat_WebSocket_Bidireccional/actions/workflows/ci.yml)
+para verificar una revisión concreta. El arranque y las pruebas son locales al
+entorno de desarrollo o al runner de CI; no acreditan un despliegue real en AWS.

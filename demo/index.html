@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Prueba una reconexión y la recuperación del historial con dos participantes ficticios.">
+  <title>Relay Chat · Demo de reconexión</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <p class="brand"><b>R</b> Relay Chat <span>Demo interactiva</span></p>
+      <h1>El chat sigue después del corte.</h1>
+      <p>Desconecta a Ana, envía un mensaje como Bruno y restablece la conexión para verlo aparecer en el historial de Ana.</p>
+      <p class="notice">Simulación con datos ficticios. No inicia sesión, no conecta con el backend ni guarda datos al recargar.</p>
+    </header>
+    <section class="workspace" aria-label="Sala de demostración">
+      <div class="room"><div><small>SALA DE PRUEBA</small><h2># equipo</h2></div><button id="reset" type="button" class="subtle">Reiniciar demo</button></div>
+      <div class="panes">
+        <article class="pane" aria-labelledby="ana-title">
+          <div class="person"><div class="avatar" aria-hidden="true">A</div><div><h3 id="ana-title">Ana</h3><p class="status" id="ana-state" role="status" data-health="online">Conectada</p></div></div>
+          <button id="toggle" type="button" class="subtle">Simular corte de Ana</button>
+          <ol id="ana-feed" class="feed" aria-label="Mensajes de Ana" aria-live="polite"></ol>
+          <form id="ana-form"><label for="ana-message">Mensaje de Ana</label><div class="compose"><input id="ana-message" maxlength="160" autocomplete="off" required><button id="ana-send" type="submit" aria-label="Enviar como Ana">Enviar</button></div></form>
+        </article>
+        <article class="pane" aria-labelledby="bruno-title">
+          <div class="person"><div class="avatar alt" aria-hidden="true">B</div><div><h3 id="bruno-title">Bruno</h3><p class="status" data-health="online">Conectado</p></div></div>
+          <p class="peer-hint">Bruno sigue en línea durante el corte.</p>
+          <ol id="bruno-feed" class="feed" aria-label="Mensajes de Bruno" aria-live="polite"></ol>
+          <form id="bruno-form"><label for="bruno-message">Mensaje de Bruno</label><div class="compose"><input id="bruno-message" maxlength="160" autocomplete="off" required><button type="submit" aria-label="Enviar como Bruno">Enviar</button></div></form>
+        </article>
+      </div>
+    </section>
+    <footer><a href="https://github.com/0xStyx507/Chat_WebSocket_Bidireccional">Ver el repositorio de Relay Chat</a></footer>
+  </main>
+</body>
+</html>
