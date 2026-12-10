@@ -44,11 +44,6 @@ func TestTwoClientsExchangeMessages(t *testing.T) {
 	}
 
 	aliceSocket := dialChatRoom(t, alice.Jar, roomURL+"/ws")
-	// A successful upgrade can precede hub registration. Wait for Alice's
-	// own broadcast before Bob sends; Bob's send is processed only after he is registered.
-	introBody := "Alice ya está en la sala"
-	introRequestID := sendChatMessage(t, aliceSocket, introBody)
-	introMessage := readChatMessage(t, aliceSocket, room.ID, aliceID, introRequestID, introBody)
 
 	bobSocket := dialChatRoom(t, bob.Jar, roomURL+"/ws")
 	bobMessage := exchangeMessage(t, bobSocket, aliceSocket, room.ID, bobID, "Hola, Alice")
@@ -65,7 +60,7 @@ func TestTwoClientsExchangeMessages(t *testing.T) {
 	for _, message := range history {
 		persisted[message]++
 	}
-	if len(history) != 3 || persisted[introMessage] != 1 || persisted[aliceMessage] != 1 || persisted[bobMessage] != 1 {
+	if len(history) != 2 || persisted[aliceMessage] != 1 || persisted[bobMessage] != 1 {
 		t.Fatalf("history should contain each broadcast exactly once: %+v", history)
 	}
 }
@@ -115,6 +110,15 @@ func dialChatRoom(t *testing.T, jar http.CookieJar, endpoint string) *websocket.
 		t.Fatalf("connect room WebSocket: %v", err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
+	var ready struct {
+		Type string `json:"type"`
+	}
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.ReadJSON(&ready); err != nil || ready.Type != "connection.ready" {
+		t.Fatalf("expected connection readiness: type=%q err=%v", ready.Type, err)
+	}
 	return conn
 }
 

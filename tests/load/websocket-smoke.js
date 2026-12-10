@@ -34,16 +34,20 @@ export default function () {
   const cookieHeader = Object.entries(cookies).map(([name, values]) => `${name}=${values[0]}`).join('; ')
   const socketURL = `${websocketBaseURL}/api/v1/rooms/${roomID}/ws`
   const response = ws.connect(socketURL, { headers: { Cookie: cookieHeader } }, (socket) => {
-    socket.on('open', () => {
-      socket.send(JSON.stringify({ type: 'message.send', body: `hello from VU ${__VU}` }))
-    })
     socket.on('message', (raw) => {
       const event = JSON.parse(raw)
+      if (event.type === 'connection.ready') {
+        socket.send(JSON.stringify({ type: 'message.send', body: `hello from VU ${__VU}` }))
+        return
+      }
       check(event, { 'message.created received': (value) => value.type === 'message.created' })
       socket.close()
     })
     socket.on('error', () => check(false, { 'websocket has no errors': () => false }))
-    socket.setTimeout(() => socket.close(), 5000)
+    socket.setTimeout(() => {
+      check(false, { 'received message before timeout': () => false })
+      socket.close()
+    }, 5000)
   })
   check(response, { 'websocket upgrade returns 101': (value) => value && value.status === 101 })
   sleep(1)

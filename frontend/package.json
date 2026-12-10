@@ -6,11 +6,13 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:reconnect": "node tests/reconnect.mjs",
+    "test:demo": "node tests/demo.mjs"
   },
   "dependencies": {
-    "@tanstack/react-query": "^5.90.2",
     "@hookform/resolvers": "^5.2.2",
+    "@tanstack/react-query": "^5.90.2",
     "next": "^16.3.4",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
@@ -23,6 +25,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "autoprefixer": "^10.4.20",
+    "playwright": "1.65.2",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.17",
     "typescript": "^5.7.2"

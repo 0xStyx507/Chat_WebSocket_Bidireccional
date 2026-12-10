@@ -4,6 +4,14 @@ MVP de chat bidireccional con salas persistentes, presencia en tiempo real y
 conexiones WebSocket autenticadas. El repositorio conserva tambien las
 aplicaciones Java/Swing originales como legado de referencia.
 
+## Demo pública
+
+[Probar la demo de reconexión](https://relay-chat-demo-0xstyx507.famouswallaby5.chatgpt.site).
+Simula dos participantes con datos ficticios. Puedes cortar la conexión de Ana,
+enviar como Bruno y restaurarla para ver cómo se recupera el historial. La demo
+es estática: no inicia sesión, no se conecta al backend Go y no guarda contenido
+al recargar. Su código está en `demo/`.
+
 ## Arquitectura actual
 
 - `backend/`: API y WebSocket en Go 1.27 con Chi, PostgreSQL, Redis/Asynq,
@@ -121,6 +129,16 @@ navegador; cuando llega un evento `message.send`, el backend guarda el mensaje
 en PostgreSQL y publica `message.created` a las conexiones de esa sala. Al abrir
 la sala, REST recupera el historial. Consulta [el contrato](docs/contracts.md).
 
+### Reconexión en la aplicación real
+
+El servidor envía `connection.ready` una vez registrada la suscripción. Tras
+un corte, la interfaz reintenta con pausas crecientes y vuelve a pedir los
+últimos 50 mensajes. Los combina por ID con los eventos en vivo, por lo que
+el mismo mensaje no aparece dos veces. El borrador se puede seguir editando;
+el botón Enviar se deshabilita hasta que la sala esté conectada. Si se agotan
+los reintentos, la interfaz permite reintentar manualmente. No se reenvían
+automáticamente mensajes que se intentaron enviar justo al cortarse la red.
+
 ## Desarrollo y validacion
 
 ### Backend
@@ -165,6 +183,22 @@ Tambien se pueden ejecutar las comprobaciones dentro del contenedor:
 docker compose exec -T frontend npm run typecheck
 docker compose exec -T frontend npm run build
 ```
+
+### Validación en Chromium
+
+Con Compose levantado desde la raíz, ejecuta desde `frontend/`:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:reconnect
+npm run test:demo
+```
+
+La primera prueba usa dos cuentas ficticias con el backend real. Interrumpe
+solo el transporte de una de ellas y verifica la recuperación del historial,
+la conservación del borrador y la entrega tras restablecer la conexión.
+La segunda prueba las mismas interacciones en la demo estática a 390 px.
 
 ### Aplicaciones Java/Swing legacy
 
@@ -221,6 +255,16 @@ docker run --rm --add-host=host.docker.internal:host-gateway `
   grafana/k6 run /scripts/websocket-smoke.js
 ```
 
+Referencia medida en [GitHub Actions, sprint 1](https://github.com/0xStyx507/Chat_WebSocket_Bidireccional/actions/runs/48454085635),
+con Docker Compose y 5 usuarios virtuales:
+
+| Smoke | Comprobaciones | p95 |
+| --- | --- | --- |
+| HTTP | 378 de 378 | 266,28 ms por petición |
+| WebSocket | 340 de 340 | 5,81 ms para conectar |
+
+Es una prueba corta en CI, no una prueba de capacidad de producción ni una medición en AWS.
+
 ## Imagenes de produccion
 
 ```powershell
@@ -268,6 +312,7 @@ cada push y pull request:
 - `npm ci`, `npm audit`, typecheck y build;
 - pruebas Maven legacy;
 - integración con Docker Compose: flujo REST y dos clientes WebSocket;
+- Chromium: reconexión real y demo estática en móvil;
 - smoke tests HTTP y WebSocket con k6;
 - validacion Terraform;
 - escaneo Trivy para vulnerabilidades HIGH y CRITICAL.

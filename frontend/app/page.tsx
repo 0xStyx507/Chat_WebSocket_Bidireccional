@@ -1,11 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { createRoom, joinRoom, listMessages, listRooms, login, register as registerUser, websocketURL, type Message, type Room } from "../lib/api";
+import { createRoom, joinRoom, listRooms, login, register as registerUser, type Room } from "../lib/api";
+import { useRoomConnection } from "../lib/use-room-connection";
 import { useSession } from "../stores/session";
 
 const authSchema = z.object({
@@ -64,37 +65,28 @@ function LoginScreen() {
   );
 }
 
+const connectionLabels = {
+  idle: "Sin sala",
+  connecting: "Conectando…",
+  connected: "Conectado",
+  reconnecting: "Reconectando…",
+  disconnected: "Sin conexión",
+};
+
 function ChatWorkspace() {
   const user = useSession((state) => state.user);
   const clear = useSession((state) => state.clear);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [newRoom, setNewRoom] = useState("");
   const [error, setError] = useState("");
-  const socketRef = useRef<WebSocket | null>(null);
+  const { status, messages, historyFailed, retry, send } = useRoomConnection(activeRoom?.id);
 
   useEffect(() => {
     listRooms().then(setRooms).catch((reason) => setError(reason instanceof Error ? reason.message : "No se pudieron cargar las salas"));
   }, []);
 
-  useEffect(() => {
-    if (!activeRoom) return;
-    let socket: WebSocket | undefined;
-    listMessages(activeRoom.id).then(setMessages).catch(() => setMessages([]));
-    socket = new WebSocket(websocketURL(activeRoom.id));
-    socketRef.current = socket;
-    socket.onmessage = (event) => {
-      const payload = JSON.parse(event.data) as { type: string; message?: Message };
-      if (payload.type === "message.created" && payload.message) setMessages((current) => [...current, payload.message!]);
-    };
-    socket.onerror = () => setError("La conexion en tiempo real no esta disponible");
-    return () => {
-      socket?.close();
-      socketRef.current = null;
-    };
-  }, [activeRoom]);
 
   async function addRoom(event: React.FormEvent) {
     event.preventDefault();
@@ -122,12 +114,10 @@ function ChatWorkspace() {
   function sendMessage(event: React.FormEvent) {
     event.preventDefault();
     if (!activeRoom || !draft.trim()) return;
-    if (socketRef.current?.readyState !== WebSocket.OPEN) {
-      setError("La sala aun esta conectando");
-      return;
+    if (send(draft.trim())) {
+      setError("");
+      setDraft("");
     }
-    socketRef.current.send(JSON.stringify({ type: "message.send", body: draft.trim() }));
-    setDraft("");
   }
 
   return (
@@ -139,9 +129,12 @@ function ChatWorkspace() {
           <div className="mt-8 space-y-2">{rooms.map((room) => <button key={room.id} onClick={() => selectRoom(room)} className={`w-full rounded-xl px-3 py-3 text-left text-sm transition ${activeRoom?.id === room.id ? "bg-coral text-white" : "text-white/65 hover:bg-white/10 hover:text-white"}`}># {room.name}</button>)}{rooms.length === 0 && <p className="text-sm text-white/40">Crea la primera sala.</p>}</div>
         </aside>
         <div className="flex min-h-[600px] flex-col">
-          <header className="border-b border-ink/10 px-6 py-5"><p className="text-xs uppercase tracking-[0.2em] text-moss">{user?.display_name}</p><h2 className="mt-1 text-xl font-semibold">{activeRoom ? `# ${activeRoom.name}` : "Selecciona una sala"}</h2></header>
+          <header className="border-b border-ink/10 px-6 py-5"><p className="text-xs uppercase tracking-[0.2em] text-moss">{user?.display_name}</p><h2 className="mt-1 text-xl font-semibold">{activeRoom ? `# ${activeRoom.name}` : "Selecciona una sala"}</h2>{activeRoom && <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+            <p role="status" className={status === "connected" ? "text-moss" : "text-ink/70"}>{connectionLabels[status]}</p>
+            {(status === "disconnected" || historyFailed) && <button type="button" onClick={retry} className="font-medium text-moss underline">Reintentar conexión</button>}
+          </div>}{historyFailed && <p className="mt-2 text-sm text-coral">No se pudo recuperar el historial.</p>}</header>
           <div className="flex-1 space-y-4 overflow-y-auto bg-paper/50 p-6">{messages.map((message) => <div key={message.id} className={`max-w-[80%] rounded-2xl p-4 text-sm ${message.sender_id === user?.id ? "ml-auto bg-coral text-white" : "bg-ink/5"}`}>{message.body}</div>)}{activeRoom && messages.length === 0 && <p className="text-sm text-ink/40">Todavia no hay mensajes.</p>}</div>
-          <form onSubmit={sendMessage} className="flex gap-3 border-t border-ink/10 p-5"><input disabled={!activeRoom} value={draft} onChange={(event) => setDraft(event.target.value)} placeholder={activeRoom ? "Escribe un mensaje..." : "Selecciona una sala"} className="flex-1 rounded-xl border border-ink/15 px-4 py-3 text-sm outline-none focus:border-coral disabled:bg-ink/5" /><button disabled={!activeRoom || !draft.trim()} className="rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Enviar</button></form>
+          <form onSubmit={sendMessage} className="flex gap-3 border-t border-ink/10 p-5"><input disabled={!activeRoom} value={draft} onChange={(event) => setDraft(event.target.value)} aria-label="Mensaje" placeholder={activeRoom ? "Escribe un mensaje..." : "Selecciona una sala"} className="flex-1 rounded-xl border border-ink/15 px-4 py-3 text-sm outline-none focus:border-coral disabled:bg-ink/5" /><button disabled={status !== "connected" || !draft.trim()} className="rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white disabled:opacity-40">Enviar</button></form>
           {error && <p className="px-5 pb-4 text-sm text-coral">{error}</p>}
         </div>
       </section>

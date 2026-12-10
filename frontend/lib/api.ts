@@ -65,8 +65,8 @@ export function joinRoom(roomID: string) {
   return request<void>(`/api/v1/rooms/${roomID}/members`, { method: "POST" });
 }
 
-export function listMessages(roomID: string) {
-  return request<Message[]>(`/api/v1/rooms/${roomID}/messages?limit=50`);
+export function listMessages(roomID: string, signal?: AbortSignal) {
+  return request<Message[]>(`/api/v1/rooms/${roomID}/messages?limit=50`, { signal });
 }
 
 export function websocketURL(roomID: string) {

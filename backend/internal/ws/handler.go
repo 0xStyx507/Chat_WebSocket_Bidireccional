@@ -115,6 +115,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		client.closeOnce()
 	}()
 
+	// Once the browser sees this frame, the subscription can receive live
+	// messages while it reconciles persisted history over HTTP.
+	_ = conn.SetWriteDeadline(time.Now().Add(writeWait))
+	if err := conn.WriteJSON(struct {
+		Type   string    `json:"type"`
+		RoomID uuid.UUID `json:"room_id"`
+	}{Type: "connection.ready", RoomID: roomID}); err != nil {
+		return
+	}
+
 	go client.writePump()
 	client.readPump(h)
 }
