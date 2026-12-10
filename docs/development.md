@@ -2,10 +2,10 @@
 
 ## Requisitos
 
-- Docker Desktop con el engine Linux iniciado.
+- Docker Compose v2 con Docker Engine en Linux o Docker Desktop con contenedores Linux en Windows.
 - Go 1.27 o superior para ejecutar el backend fuera de Docker.
 - Node.js 22 o superior para ejecutar el frontend fuera de Docker.
-- Graphify Go 0.8.1 para consultar el grafo desde OpenCode.
+- Opcional: Graphify Go 0.8.1 para consultar el grafo desde OpenCode.
 
 ## Graphify
 
@@ -30,14 +30,20 @@ reporte se mantienen en `graphify-out/`.
 Antes de un cambio arquitectonico se deben consultar `query`, `explain` o `path`.
 Despues de un cambio se ejecutan `graphify-go affected` y `graphify-go update .`.
 
-La prueba de integracion REST usa el backend levantado y su PostgreSQL:
+Las pruebas de integración REST y WebSocket usan el backend levantado y su PostgreSQL. Desde `backend/` en Bash o Fish:
+
+```bash
+INTEGRATION_BASE_URL=http://localhost:8080 go test ./internal/integration -v -count=1
+```
+
+En PowerShell:
 
 ```powershell
 $env:INTEGRATION_BASE_URL = "http://localhost:8080"
-go test ./internal/integration -v
+go test ./internal/integration -v -count=1
 ```
 
-Sin `INTEGRATION_BASE_URL`, la prueba se omite para que `go test ./...` siga
+Sin `INTEGRATION_BASE_URL`, las pruebas de integración se omiten para que `go test ./...` siga
 siendo una verificacion local sin servicios externos.
 
 El workflow `.github/workflows/ci.yml` ejecuta estas verificaciones en cada push
@@ -66,6 +72,8 @@ docker run --rm --add-host=host.docker.internal:host-gateway `
 ```
 
 ## Arranque con Docker
+
+Para levantar solo el chat desde un clon limpio, sigue el [inicio rápido](../Readme.md#inicio-rápido-desde-un-clon-limpio). Para el stack completo con observabilidad:
 
 ```powershell
 docker compose up -d
@@ -139,7 +147,7 @@ Set-Location backend
 go test ./...
 
 $env:INTEGRATION_BASE_URL = "http://localhost:8080"
-go test ./internal/integration -v
+go test ./internal/integration -v -count=1
 
 Set-Location ../frontend
 npm run typecheck

@@ -43,7 +43,7 @@ function LoginScreen() {
     <main className="min-h-screen bg-paper px-6 py-8 text-ink md:px-12 md:py-12">
       <section className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
         <div>
-          <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-moss">Relay / MVP 0.1</p>
+          <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-moss">Relay Chat</p>
           <h1 className="max-w-3xl text-5xl font-semibold leading-[0.95] tracking-tight md:text-7xl">Conversaciones que no se pierden entre ventanas.</h1>
           <p className="mt-7 max-w-xl text-lg leading-8 text-ink/70">Salas persistentes, presencia en tiempo real y conexiones WebSocket autenticadas.</p>
         </div>
@@ -134,7 +134,7 @@ function ChatWorkspace() {
     <main className="min-h-screen bg-paper p-4 text-ink md:p-8">
       <section className="mx-auto grid min-h-[calc(100vh-4rem)] max-w-7xl overflow-hidden rounded-[2rem] border border-ink/10 bg-white shadow-[12px_12px_0_#d9d2c5] md:grid-cols-[280px_1fr]">
         <aside className="border-b border-ink/10 bg-ink p-5 text-white md:border-b-0 md:border-r">
-          <div className="flex items-start justify-between"><div><p className="text-xs uppercase tracking-[0.2em] text-white/50">Relay</p><h1 className="mt-2 text-xl font-semibold">Tus salas</h1></div><button onClick={clear} className="text-xs text-white/50 hover:text-white">Salir</button></div>
+          <div className="flex items-start justify-between"><div><p className="text-xs uppercase tracking-[0.2em] text-white/50">Relay Chat</p><h1 className="mt-2 text-xl font-semibold">Tus salas</h1></div><button onClick={clear} className="text-xs text-white/50 hover:text-white">Salir</button></div>
           <form onSubmit={addRoom} className="mt-8 flex gap-2"><input value={newRoom} onChange={(event) => setNewRoom(event.target.value)} placeholder="Nueva sala" className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-sm outline-none placeholder:text-white/40" /><button className="rounded-lg bg-coral px-3 text-lg">+</button></form>
           <div className="mt-8 space-y-2">{rooms.map((room) => <button key={room.id} onClick={() => selectRoom(room)} className={`w-full rounded-xl px-3 py-3 text-left text-sm transition ${activeRoom?.id === room.id ? "bg-coral text-white" : "text-white/65 hover:bg-white/10 hover:text-white"}`}># {room.name}</button>)}{rooms.length === 0 && <p className="text-sm text-white/40">Crea la primera sala.</p>}</div>
         </aside>
