@@ -44,9 +44,15 @@ func TestTwoClientsExchangeMessages(t *testing.T) {
 	}
 
 	aliceSocket := dialChatRoom(t, alice.Jar, roomURL+"/ws")
+	// A successful upgrade can precede hub registration. Wait for Alice's
+	// own broadcast before Bob sends; Bob's send is processed only after he is registered.
+	introBody := "Alice ya está en la sala"
+	introRequestID := sendChatMessage(t, aliceSocket, introBody)
+	introMessage := readChatMessage(t, aliceSocket, room.ID, aliceID, introRequestID, introBody)
+
 	bobSocket := dialChatRoom(t, bob.Jar, roomURL+"/ws")
-	aliceMessage := exchangeMessage(t, aliceSocket, bobSocket, room.ID, aliceID, "Hola, Bob")
 	bobMessage := exchangeMessage(t, bobSocket, aliceSocket, room.ID, bobID, "Hola, Alice")
+	aliceMessage := exchangeMessage(t, aliceSocket, bobSocket, room.ID, aliceID, "Hola, Bob")
 	if aliceMessage.ID == bobMessage.ID {
 		t.Fatal("expected a distinct ID for each message")
 	}
@@ -59,8 +65,8 @@ func TestTwoClientsExchangeMessages(t *testing.T) {
 	for _, message := range history {
 		persisted[message]++
 	}
-	if len(history) != 2 || persisted[aliceMessage] != 1 || persisted[bobMessage] != 1 {
-		t.Fatalf("history should contain both broadcasts exactly once: %+v", history)
+	if len(history) != 3 || persisted[introMessage] != 1 || persisted[aliceMessage] != 1 || persisted[bobMessage] != 1 {
+		t.Fatalf("history should contain each broadcast exactly once: %+v", history)
 	}
 }
 
@@ -114,6 +120,16 @@ func dialChatRoom(t *testing.T, jar http.CookieJar, endpoint string) *websocket.
 
 func exchangeMessage(t *testing.T, sender, peer *websocket.Conn, roomID, senderID, body string) chatMessage {
 	t.Helper()
+	requestID := sendChatMessage(t, sender, body)
+	received := readChatMessage(t, peer, roomID, senderID, requestID, body)
+	if echo := readChatMessage(t, sender, roomID, senderID, requestID, body); echo != received {
+		t.Fatalf("sender and peer received different messages: %+v, %+v", echo, received)
+	}
+	return received
+}
+
+func sendChatMessage(t *testing.T, sender *websocket.Conn, body string) string {
+	t.Helper()
 	requestID := uuid.NewString()
 	if err := sender.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
@@ -121,33 +137,27 @@ func exchangeMessage(t *testing.T, sender, peer *websocket.Conn, roomID, senderI
 	if err := sender.WriteJSON(map[string]string{"type": "message.send", "request_id": requestID, "body": body}); err != nil {
 		t.Fatalf("send message: %v", err)
 	}
+	return requestID
+}
 
-	var seen chatMessage
-	for _, recipient := range []struct {
-		name string
-		conn *websocket.Conn
-	}{{"peer", peer}, {"sender", sender}} {
-		var event struct {
-			Type      string      `json:"type"`
-			RequestID string      `json:"request_id"`
-			RoomID    string      `json:"room_id"`
-			Message   chatMessage `json:"message"`
-		}
-		if err := recipient.conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
-			t.Fatal(err)
-		}
-		if err := recipient.conn.ReadJSON(&event); err != nil {
-			t.Fatalf("read %s broadcast: %v", recipient.name, err)
-		}
-		message := event.Message
-		if event.Type != "message.created" || event.RequestID != requestID || event.RoomID != roomID ||
-			message.ID == "" || message.RoomID != roomID || message.SenderID != senderID || message.Body != body {
-			t.Fatalf("unexpected %s broadcast: %+v", recipient.name, event)
-		}
-		if seen.ID != "" && seen != message {
-			t.Fatalf("sender and peer received different messages: %+v, %+v", seen, message)
-		}
-		seen = message
+func readChatMessage(t *testing.T, conn *websocket.Conn, roomID, senderID, requestID, body string) chatMessage {
+	t.Helper()
+	var event struct {
+		Type      string      `json:"type"`
+		RequestID string      `json:"request_id"`
+		RoomID    string      `json:"room_id"`
+		Message   chatMessage `json:"message"`
 	}
-	return seen
+	if err := conn.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.ReadJSON(&event); err != nil {
+		t.Fatalf("read broadcast for %q: %v", body, err)
+	}
+	message := event.Message
+	if event.Type != "message.created" || event.RequestID != requestID || event.RoomID != roomID ||
+		message.ID == "" || message.RoomID != roomID || message.SenderID != senderID || message.Body != body {
+		t.Fatalf("unexpected broadcast for %q: %+v", body, event)
+	}
+	return message
 }

@@ -8,7 +8,7 @@ aplicaciones Java/Swing originales como legado de referencia.
 
 - `backend/`: API y WebSocket en Go 1.27 con Chi, PostgreSQL, Redis/Asynq,
   JWT, Argon2id, Prometheus y OpenTelemetry.
-- `frontend/`: interfaz Next.js 16.3.4 con React 19, TypeScript, Tailwind,
+- `frontend/`: interfaz Next.js 16 con React 19, TypeScript, Tailwind,
   Zustand, TanStack Query, React Hook Form y Zod.
 - PostgreSQL: persistencia de usuarios, salas y mensajes.
 - Redis: cola Asynq para auditoria de mensajes en segundo plano.
@@ -129,8 +129,8 @@ la sala, REST recupera el historial. Consulta [el contrato](docs/contracts.md).
 Set-Location backend
 go test ./...
 go vet ./...
-go run github.com/securego/gosec/v2/cmd/gosec@v2.29.0 ./...
-go run golang.org/x/vuln/cmd/govulncheck@v1.1.4 ./...
+go run github.com/securego/gosec/v2/cmd/gosec@v2.30.0 ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
 ```
 
 La suite de integración requiere Compose activo. Comprueba el flujo REST y el
