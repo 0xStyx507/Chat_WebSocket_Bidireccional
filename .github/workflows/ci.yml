@@ -88,8 +88,12 @@ jobs:
         working-directory: backend
         run: INTEGRATION_BASE_URL=http://localhost:8080 go test ./internal/integration -v -count=1
       - name: Verify reconnect, history reconciliation and drafts in Chromium
-        working-directory: frontend
         run: |
+          # Compose owns its named frontend volumes. Install the host
+          # browser runner in an independent writable copy of the source.
+          browser_workspace=$(mktemp -d "$RUNNER_TEMP/relay-browser.XXXXXX")
+          git archive HEAD frontend demo | tar -x -C "$browser_workspace"
+          cd "$browser_workspace/frontend"
           npm ci
           npx playwright install --with-deps chromium
           npm run test:demo
