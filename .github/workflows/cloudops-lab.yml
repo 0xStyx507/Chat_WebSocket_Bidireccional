@@ -1,0 +1,36 @@
+name: CloudOps Lab
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cloudops-lab.yml'
+      - 'labs/floci-rollback/**'
+      - 'backend/**'
+      - 'frontend/**'
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/cloudops-lab.yml'
+      - 'labs/floci-rollback/**'
+      - 'backend/**'
+      - 'frontend/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Relay Chat release rollback and Floci log readback
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate lab entry point and probe syntax
+        run: |
+          bash -n labs/floci-rollback/run.sh
+          node --check labs/floci-rollback/probe.mjs
+      - name: Prove startup failure, rollback, data continuity and Floci evidence
+        run: bash labs/floci-rollback/run.sh

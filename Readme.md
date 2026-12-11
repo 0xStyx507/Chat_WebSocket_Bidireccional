@@ -302,6 +302,39 @@ Antes de aplicar la infraestructura:
 No ejecutes `terraform apply` con los valores de ejemplo. Consulta
 [`infra/terraform/README.md`](infra/terraform/README.md) para el flujo completo.
 
+## Laboratorio CloudOps (sin AWS)
+
+Con Docker Engine, Compose v2, Bash, Git, OpenSSL y jq, ejecuta desde un clon de
+este repositorio:
+
+```bash
+bash labs/floci-rollback/run.sh
+```
+
+El laboratorio usa una red interna y volúmenes desechables, sin puertos
+publicados, socket Docker dentro de los contenedores ni credenciales AWS. El
+primer build necesita internet para descargar imágenes y dependencias.
+
+1. Inicia las imágenes de Go y Next.js con PostgreSQL y Redis reales. Comprueba
+   que Next.js sirva el login; inicia sesión con dos cuentas ficticias vía API,
+   crea una sala, envía un mensaje WebSocket y lo consulta en el historial.
+2. Sustituye la imagen Go por una candidata de la misma fuente con una
+   configuración deliberadamente inválida. Comprueba la salida esperada,
+   el motivo en el log y que la API dejó de responder.
+3. Restaura exactamente el ID anterior de imagen Go y conserva los mismos
+   contenedores de Next.js, PostgreSQL y Redis. Vuelve a iniciar sesión, comprueba
+   la sala y el mensaje originales y entrega un mensaje nuevo usando nuevas
+   conexiones autenticadas.
+4. Lee de CloudWatch Logs emulado en Floci 1.6.0 tres marcadores sintéticos
+   (inicio, fallo y restauración) con los IDs de imagen correspondientes.
+
+El [workflow CloudOps Lab](.github/workflows/cloudops-lab.yml) repite la prueba
+en GitHub Actions. Es evidencia de rollback de imagen y configuración, no de
+reconexión automática del navegador, rollback de migraciones o datos, ni AWS
+real. No usa ni modifica las demos públicas. Para producción quedan pendientes
+la validación en ECS/RDS/ElastiCache/CloudWatch, IAM, TLS y procedimientos de
+respaldo y restauración.
+
 ## CI y seguridad
 
 El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) ejecuta en
