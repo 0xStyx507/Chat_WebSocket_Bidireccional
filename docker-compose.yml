@@ -81,7 +81,7 @@ services:
       - loki
 
   backend:
-    image: golang:1.27
+    image: golang:1.27.5
     working_dir: /workspace/backend
     command: go run ./cmd/server
     environment:
