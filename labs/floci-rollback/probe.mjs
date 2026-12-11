@@ -41,7 +41,9 @@ async function unavailable() {
   try {
     response = await fetch(api + "/ready", { signal: AbortSignal.timeout(5000), redirect: "error" });
   } catch (error) {
-    if (error instanceof TypeError && error.message === "fetch failed") return;
+    // A stopped service can be absent from Docker DNS or still point at an
+    // unroutable address. The caller independently checked exit and logs.
+    if (error?.name === "TimeoutError" || (error instanceof TypeError && error.message === "fetch failed")) return;
     throw error;
   }
   throw new Error(`Candidate unexpectedly answered on /ready: HTTP ${response.status}`);
